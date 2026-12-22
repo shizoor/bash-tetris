@@ -111,13 +111,13 @@ hide_cursor() {
 # foreground color
 set_fg() {
     $no_color && return
-    puts "\033[3${1}m"
+    puts "\033[38;5;${1}m"
 }
 
 # background color
 set_bg() {
     $no_color && return
-    puts "\033[4${1}m"
+    puts "\033[48;5;${1}m"
 }
 
 reset_colors() {
@@ -307,7 +307,21 @@ get_random_next() {
     # now let's get next piece
     ((next_piece = RANDOM % ${#piece[@]}))
     ((next_piece_rotation = RANDOM % (${#piece[$next_piece]} / 8)))
-    ((next_piece_color = RANDOM % ${#colors[@]}))
+    #((next_piece_color = colors[RANDOM % ${#colors[@]}]))
+    #((next_piece_color = RANDOM % 255 + 1))
+    #((next_piece_color == 16)) && ((next_piece_color++))
+
+    ((r = RANDOM % 248 + 1))
+
+    if ((r >= 16)); then
+    ((r++))
+    fi
+
+    if ((r >= 232)); then
+    ((r += 6))
+    fi
+
+    next_piece_color=$r
     show_next
 }
 
@@ -366,7 +380,6 @@ ticker() {
     trap exit SIGUSR2
     # on SIGUSR1 delay should be decreased, this happens during level ups
     trap 'DELAY=$(awk "BEGIN {print $DELAY * $DELAY_FACTOR}")' SIGUSR1
-
     while true ; do echo -n $DOWN; sleep $DELAY; done
 }
 
@@ -376,13 +389,13 @@ reader() {
     trap '' SIGUSR1   # SIGUSR1 is ignored
     local -u key a='' b='' cmd esc_ch=$'\x1b'
     # commands is associative array, which maps pressed keys to commands, sent to controller
-    declare -A commands=([A]=$ROTATE [C]=$RIGHT [D]=$LEFT
-        [_S]=$ROTATE [_A]=$LEFT [_D]=$RIGHT
+    declare -A commands=([A]=$ROTATE [B]=$DOWN [C]=$RIGHT [D]=$LEFT 
+        [_S]=$DOWN [_A]=$LEFT [_D]=$RIGHT [_W]=$ROTATE
         [_]=$DROP [_Q]=$QUIT [_H]=$TOGGLE_HELP [_N]=$TOGGLE_NEXT [_C]=$TOGGLE_COLOR)
 
     while read -s -n 1 key ; do
         case "$a$b$key" in
-            "${esc_ch}["[ACD]) cmd=${commands[$key]} ;; # cursor key
+            "${esc_ch}["[ABCD]) cmd=${commands[$key]} ;; # cursor key
             *${esc_ch}${esc_ch}) cmd=$QUIT ;;           # exit on 2 escapes
             *) cmd=${commands[_$key]:-} ;;              # regular key. If space was pressed $key is empty
         esac
@@ -456,6 +469,12 @@ cmd_left() {
     move_piece $((current_piece_x - 1)) $current_piece_y
 }
 
+cmd_down() {
+    move_piece $current_piece_x $((current_piece_y + 1))
+    #echo cmd_down called
+}
+
+
 cmd_rotate() {
     local available_rotations old_rotation new_rotation
 
@@ -473,9 +492,7 @@ cmd_rotate() {
     fi
 }
 
-cmd_down() {
-    move_piece $current_piece_x $((current_piece_y + 1))
-}
+
 
 cmd_drop() {
     # move piece all way down
